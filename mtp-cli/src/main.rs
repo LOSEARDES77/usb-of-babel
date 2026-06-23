@@ -68,13 +68,34 @@ impl Mtp {
             format!("open failed ({e}). If busy, the desktop MTP backend has it; \
                      unmount it (or `pkill -9 gvfsd-mtp; pkill -9 kiod6`) and retry.")
         })?;
+        // Resync the device: a desktop client killed mid-transfer can leave the
+        // bulk pipes mid-stream. A USB reset returns it to a clean state.
+        let _ = handle.reset();
         let _ = handle.set_auto_detach_kernel_driver(true);
         handle.claim_interface(iface).map_err(|e| {
             format!("claim failed ({e}). Busy — unmount in your file manager, or run \
                      `pkill -9 gvfsd-mtp; pkill -9 kiod6`, then retry.")
         })?;
 
-        Ok(Mtp { handle, ep_in, ep_out, iface, txn: 1 })
+        let mtp = Mtp { handle, ep_in, ep_out, iface, txn: 1 };
+        mtp.flush();
+        Ok(mtp)
+    }
+
+    /// Discard any stale bytes left in the IN pipe by a previously interrupted
+    /// client (e.g. a desktop MTP backend killed mid-transfer), so our first
+    /// transaction starts aligned.
+    fn flush(&self) {
+        let _ = self.handle.clear_halt(self.ep_in);
+        let _ = self.handle.clear_halt(self.ep_out);
+        let mut buf = [0u8; 512];
+        let short = Duration::from_millis(60);
+        for _ in 0..64 {
+            match self.handle.read_bulk(self.ep_in, &mut buf, short) {
+                Ok(n) if n > 0 => continue,
+                _ => break,
+            }
+        }
     }
 
     fn send_command(&mut self, code: u16, params: &[u32]) -> Result<()> {
@@ -121,7 +142,22 @@ impl Mtp {
         Ok(())
     }
 
-    /// Operation with no data phase (e.g. OpenSession).
+    /// Open a session, tolerating SESSION_ALREADY_OPEN (a previous client may
+    /// have left one open). We reset to root right after, so existing state is
+    /// harmless.
+    fn open_session(&mut self) -> Result<()> {
+        self.send_command(OPEN_SESSION, &[1])?;
+        let resp = self.read_container()?;
+        let code = u16::from_le_bytes([resp[6], resp[7]]);
+        self.txn = self.txn.wrapping_add(1);
+        match code {
+            RESP_OK | 0x201E /* SESSION_ALREADY_OPEN */ => Ok(()),
+            other => Err(format!("OpenSession failed: {other:#06x}").into()),
+        }
+    }
+
+    /// Operation with no data phase.
+    #[allow(dead_code)]
     fn simple_op(&mut self, code: u16, params: &[u32]) -> Result<()> {
         self.send_command(code, params)?;
         self.check_response()?;
@@ -141,7 +177,7 @@ impl Mtp {
     /// Walk the device to a path, leaving it positioned in that folder.
     /// Returns the depth (number of folders descended).
     fn navigate(&mut self, names: &[[u8; NAME_LEN]]) -> Result<u32> {
-        self.simple_op(OPEN_SESSION, &[1])?;
+        self.open_session()?;
         self.data_op(GET_OBJECT_HANDLES, &[ROOT, 0, ROOT])?; // reset to root
         for (d, name) in names.iter().enumerate() {
             let handle = name_value(name) + 1 + d as u32 * HANDLE_COUNT;
