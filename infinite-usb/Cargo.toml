@@ -1,0 +1,17 @@
+[package]
+name = "infinite-usb"
+version = "0.1.0"
+authors = ["loseardes77 <loseardes77@gmail.com>"]
+edition = "2021"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+babel-fs = { path = "../babel-fs" }
+babel-mtp = { path = "../babel-mtp" }
+esp-bootloader-esp-idf = { version = "0.5.0", features = ["esp32s3"] }
+esp-hal = { version = "1.1.1", features = ["esp32s3", "unstable"] }
+esp-alloc = "0.10.0"
+embassy-usb = { version = "0.5.1", default-features = false }
+embassy-futures = "0.1.1"
+
+# Build profiles live in the workspace root Cargo.toml.

@@ -1,0 +1,10 @@
+[package]
+name = "mtp-cli"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Minimal raw-USB MTP client to browse and download from the USB of Babel"
+
+[dependencies]
+rusb = "0.9"
+babel-fs = { path = "../babel-fs" }

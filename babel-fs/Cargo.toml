@@ -1,0 +1,13 @@
+[package]
+name = "babel-fs"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "no_std core of the Library-of-Babel infinite filesystem (USB of Babel)"
+
+[dependencies]
+
+[dev-dependencies]
+# Oracle for the equivalence tests only. Not used by the no_std library itself.
+num-bigint = "0.4"
+num-traits = "0.2"

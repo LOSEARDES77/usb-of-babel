@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["babel-fs", "babel-mtp", "mtp-cli", "infinite-usb", "infy-usb-path-resolver"]
+# infinite-usb targets xtensa-esp32s3 (needs build-std + the esp toolchain) and is
+# built from its own directory. Keep it out of the default set so plain
+# `cargo build`/`cargo test` at the workspace root only touches host crates.
+default-members = ["babel-fs", "babel-mtp", "mtp-cli", "infy-usb-path-resolver"]
+
+
+# Profiles must be declared in the workspace root (member profiles are ignored).
+[profile.dev]
+opt-level = "s"
+
+[profile.release]
+codegen-units = 1
+debug = 2
+debug-assertions = false
+incremental = false
+lto = "fat"
+opt-level = "s"
+overflow-checks = false
